@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Airport Security Dashboard</title>
+  <style>
+    :root {
+      --bg: #0D1117;
+      --panel: rgba(22, 27, 34, 0.92);
+      --line: #30363D;
+      --text: #E6EDF3;
+      --muted: #8B949E;
+      --accent: #58A6FF;
+      --low: #2EA043;
+      --medium: #D29922;
+      --high: #FB8500;
+      --critical: #F85149;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(88, 166, 255, 0.12), transparent 30%),
+        radial-gradient(circle at top right, rgba(248, 81, 73, 0.10), transparent 28%),
+        linear-gradient(180deg, #0D1117 0%, #111827 100%);
+    }
+    .shell {
+      min-height: 100vh;
+      padding: 18px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 18px;
+    }
+    .topbar, .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(16px);
+    }
+    .topbar {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr auto auto auto auto;
+      gap: 12px;
+      align-items: center;
+    }
+    .title h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .title p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .btn, .field input, .field .status {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #161B22;
+      color: var(--text);
+      padding: 10px 14px;
+      font-size: 14px;
+    }
+    .btn {
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .btn.loading {
+      position: relative;
+      cursor: progress;
+      padding-right: 38px;
+    }
+    .btn.loading::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      right: 14px;
+      width: 14px;
+      height: 14px;
+      margin-top: -7px;
+      border-radius: 50%;
+      border: 2px solid rgba(230, 237, 243, 0.35);
+      border-top-color: var(--text);
+      animation: spin 0.8s linear infinite;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr;
+      gap: 18px;
+    }
+    .panel {
+      padding: 18px;
+      min-height: 0;
+    }
+    .panel h2, .meta {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .video-wrap {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #020617;
+      min-height: 520px;
+    }
+    .video-wrap img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .chip {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(13, 17, 23, 0.82);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .detected { color: var(--low); }
+    .missing { color: var(--critical); }
+    .hero {
+      padding: 18px;
+      border-radius: 18px;
+      border: 1px solid rgba(88, 166, 255, 0.18);
+      background: linear-gradient(135deg, rgba(88, 166, 255, 0.18), rgba(88, 166, 255, 0.03));
+    }
+    .fused {
+      margin-top: 6px;
+      font-size: 34px;
+      font-weight: 800;
+    }
+    .badge {
+      margin-top: 12px;
+      min-height: 48px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      color: #0D1117;
+      font-size: 24px;
+      font-weight: 900;
+      background: var(--low);
+    }
+    .gauge {
+      position: relative;
+      margin: 16px auto;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: conic-gradient(var(--accent) 0deg, #161B22 0deg);
+      display: grid;
+      place-items: center;
+    }
+    .gauge::before {
+      content: "";
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      background: #0D1117;
+      border: 1px solid var(--line);
+    }
+    .gauge span {
+      position: absolute;
+      font-size: 28px;
+      font-weight: 900;
+    }
+    .card {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(13, 17, 23, 0.72);
+    }
+    .card header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+    .card strong {
+      font-size: 26px;
+      color: var(--accent);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 78px 1fr 54px;
+      gap: 10px;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+    .bar {
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #7EE787);
+      transition: width 0.18s ease;
+    }
+    .canvas-box canvas {
+      width: 100%;
+      display: block;
+      border-radius: 16px;
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .controls {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+    .field label {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 10px 8px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    th {
+      color: var(--muted);
+      text-transform: uppercase;
+      font-size: 12px;
+    }
+    .threat-legend {
+      margin-top: 14px;
+      overflow: hidden;
+    }
+    .threat-legend table {
+      font-size: 14px;
+    }
+    .threat-legend th,
+    .threat-legend td {
+      padding: 12px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .threat-legend tbody tr {
+      transition: background 0.18s ease, box-shadow 0.18s ease;
+    }
+    .threat-legend tbody tr.active {
+      background: rgba(255, 255, 255, 0.05);
+      box-shadow: inset 3px 0 0 currentColor;
+    }
+    .threat-color {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+    }
+    .threat-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: inline-block;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+    }
+    .threat-low {
+      color: var(--low);
+    }
+    .threat-medium {
+      color: var(--medium);
+    }
+    .threat-high {
+      color: var(--critical);
+    }
+    .critical {
+      animation: pulse 0.9s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 1px rgba(248, 81, 73, 0.35), 0 20px 60px rgba(0, 0, 0, 0.32); }
+      50% { box-shadow: 0 0 0 4px rgba(248, 81, 73, 0.5), 0 20px 60px rgba(0, 0, 0, 0.32); }
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @media (max-width: 1280px) {
+      .topbar { grid-template-columns: 1fr 1fr; }
+      .layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell" id="shell">
+    <div class="topbar">
+      <div class="title">
+        <h1>Airport Security Operations Center</h1>
+        <p>Timed biometric session flow with live analysis, automatic session stop, and frozen final output.</p>
+      </div>
+      <button class="btn" id="startBtn">Start Next Session</button>
+      <button class="btn" id="stopBtn">Stop</button>
+      <button class="btn" id="clearBtn">Clear Alerts</button>
+      <button class="btn" id="exportBtn">Export CSV</button>
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Live Video</h2>
+        <div class="video-wrap">
+          <img src="/video_feed" alt="Live stream">
+          <div class="chip missing" id="personChip">No Person</div>
+        </div>
+        <div class="controls">
+          <div class="field">
+            <label for="sensitivity">Sensitivity</label>
+            <input id="sensitivity" type="range" min="80" max="120" value="100">
+          </div>
+          <div class="field">
+            <label>Status</label>
+            <div class="status" id="runtimeStatus">Idle</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Threat Assessment</h2>
+        <div class="hero">
+          <div class="meta">Fused Emotion</div>
+          <div class="fused" id="fusedEmotion">Neutral</div>
+          <div class="badge" id="threatBadge">LOW</div>
+        </div>
+        <div class="gauge" id="gauge"><span id="threatScore">0.00</span></div>
+        <div class="card threat-legend">
+          <div class="meta">Threat Alert Guide</div>
+          <table>
+            <thead>
+              <tr>
+                <th>Threat Level</th>
+                <th>Color</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody id="threatLegendBody">
+              <tr data-threat-level="LOW" class="threat-low">
+                <td>Low</td>
+                <td>
+                  <span class="threat-color">
+                    <span class="threat-dot" style="background: var(--low);"></span>
+                    Green
+                  </span>
+                </td>
+                <td>Normal Emotion</td>
+              </tr>
+              <tr data-threat-level="MEDIUM" class="threat-medium">
+                <td>Medium</td>
+                <td>
+                  <span class="threat-color">
+                    <span class="threat-dot" style="background: var(--medium);"></span>
+                    Yellow
+                  </span>
+                </td>
+                <td>Monitor Behavior</td>
+              </tr>
+              <tr data-threat-level="HIGH" class="threat-high">
+                <td>High</td>
+                <td>
+                  <span class="threat-color">
+                    <span class="threat-dot" style="background: var(--critical);"></span>
+                    Red
+                  </span>
+                </td>
+                <td>Threat Alert</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <header><span class="meta">Face Emotion</span><strong id="faceCurrent">Unknown</strong></header>
+          <div id="faceBars"></div>
+        </div>
+        <div class="card">
+          <header><span class="meta">Voice Emotion</span><strong id="voiceCurrent">Unknown</strong></header>
+          <div id="voiceBars"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Audio And Alerts</h2>
+        <div class="card canvas-box">
+          <div class="meta">Waveform</div>
+          <canvas id="waveform" width="480" height="150"></canvas>
+        </div>
+        <div class="card canvas-box">
+          <div class="meta">Spectrogram</div>
+          <canvas id="spectrogram" width="480" height="180"></canvas>
+        </div>
+        <div class="card">
+          <div class="meta">Recent Alerts</div>
+          <div style="overflow:auto;max-height:260px;">
+            <table>
+              <thead><tr><th>Time</th><th>Threat</th><th>Face</th><th>Voice</th></tr></thead>
+              <tbody id="alertsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const emotions = ["Angry", "Disgust", "Fear", "Happy", "Sad", "Surprise", "Neutral"];
+    const pollMs = __POLL_MS__;
+    const colors = { LOW: "#2EA043", MEDIUM: "#D29922", HIGH: "#F85149", CRITICAL: "#F85149" };
+    let pendingStateRequest = false;
+    let startRequestPending = false;
+    let completedSessions = 0;
+
+    function makeBars(containerId) {
+      const root = document.getElementById(containerId);
+      root.innerHTML = "";
+      emotions.forEach((emotion) => {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `<div>${emotion}</div><div class="bar"><div class="fill" id="${containerId}_${emotion}"></div></div><div id="${containerId}_${emotion}_value">0%</div>`;
+        root.appendChild(row);
+      });
+    }
+
+    function updateBars(containerId, probabilities) {
+      const values = probabilities || Array(emotions.length).fill(0);
+      emotions.forEach((emotion, index) => {
+        const value = Math.max(0, Math.min(100, (values[index] || 0) * 100));
+        document.getElementById(`${containerId}_${emotion}`).style.width = `${value}%`;
+        document.getElementById(`${containerId}_${emotion}_value`).textContent = `${value.toFixed(1)}%`;
+      });
+    }
+
+    function drawWaveform(values) {
+      const canvas = document.getElementById("waveform");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (!values || values.length === 0) return;
+      ctx.strokeStyle = "#58A6FF";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      values.forEach((value, index) => {
+        const x = (index / Math.max(values.length - 1, 1)) * canvas.width;
+        const y = ((1 - ((value + 1) / 2)) * (canvas.height - 20)) + 10;
+        if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function drawSpectrogram(matrix) {
+      const canvas = document.getElementById("spectrogram");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (!matrix || matrix.length === 0 || matrix[0].length === 0) return;
+      const rows = matrix.length;
+      const cols = matrix[0].length;
+      const cellWidth = canvas.width / cols;
+      const cellHeight = canvas.height / rows;
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const value = Math.max(0, Math.min(1, matrix[row][col] || 0));
+          const red = Math.round(248 * value);
+          const green = Math.round(133 + (90 * value));
+          const blue = Math.round(255 - (180 * value));
+          ctx.fillStyle = `rgb(${red}, ${green}, ${blue})`;
+          ctx.fillRect(col * cellWidth, canvas.height - ((row + 1) * cellHeight), cellWidth + 0.5, cellHeight + 0.5);
+        }
+      }
+    }
+
+    function renderAlerts(alerts) {
+      const body = document.getElementById("alertsBody");
+      body.innerHTML = "";
+      alerts.forEach((alert) => {
+        const row = document.createElement("tr");
+        row.innerHTML = `<td>${alert.timestamp}</td><td style="color:${colors[alert.threat_level] || "#E6EDF3"};font-weight:800;">${alert.threat_level}</td><td>${alert.face_emotion || "-"}</td><td>${alert.voice_emotion || "-"}</td>`;
+        body.appendChild(row);
+      });
+    }
+
+    function renderThreatLegend(level) {
+      document.querySelectorAll("#threatLegendBody tr").forEach((row) => {
+        const isActive = row.dataset.threatLevel === level || (row.dataset.threatLevel === "HIGH" && level === "CRITICAL");
+        row.classList.toggle("active", isActive);
+      });
+    }
+
+    function renderState(state) {
+      completedSessions = state.runtime.completed_sessions || 0;
+      if (state.runtime.running) {
+        startRequestPending = false;
+      }
+      const runtimeText = state.runtime.running
+        ? `Session Running - ${Math.max(0, state.runtime.remaining_seconds || 0)}s left`
+        : (startRequestPending ? "Starting Session..." : (state.runtime.status || "Waiting For Session"));
+      const startButton = document.getElementById("startBtn");
+      const startLabel = startRequestPending
+        ? "Starting..."
+        : (completedSessions > 0 ? "Start Next Session" : "Start Session");
+      document.getElementById("runtimeStatus").textContent = runtimeText;
+      startButton.textContent = startLabel;
+      startButton.disabled = Boolean(state.runtime.running || startRequestPending);
+      startButton.classList.toggle("loading", startRequestPending);
+      document.getElementById("stopBtn").disabled = !state.runtime.running;
+      document.getElementById("faceCurrent").textContent = state.face.emotion || "Unknown";
+      document.getElementById("voiceCurrent").textContent = state.voice.emotion || "Unknown";
+      document.getElementById("fusedEmotion").textContent = state.fusion.fused_emotion;
+      document.getElementById("threatBadge").textContent = state.fusion.threat_level;
+      document.getElementById("threatBadge").style.background = colors[state.fusion.threat_level] || "#58A6FF";
+      document.getElementById("threatScore").textContent = state.fusion.threat_score.toFixed(2);
+      document.getElementById("gauge").style.background = `conic-gradient(${colors[state.fusion.threat_level] || "#58A6FF"} ${state.fusion.threat_score * 270}deg, #161B22 0deg)`;
+      document.getElementById("personChip").textContent = state.face.person_detected ? "Person Detected" : "No Person";
+      document.getElementById("personChip").className = `chip ${state.face.person_detected ? "detected" : "missing"}`;
+      updateBars("faceBars", state.face.probabilities);
+      updateBars("voiceBars", state.voice.probabilities);
+      drawWaveform(state.voice.waveform);
+      drawSpectrogram(state.voice.spectrogram);
+      renderAlerts(state.alerts);
+      renderThreatLegend(state.fusion.threat_level);
+      document.getElementById("shell").classList.toggle("critical", state.fusion.threat_level === "CRITICAL");
+    }
+
+    async function postJson(url, body) {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {})
+      });
+      if (!response.ok) {
+        throw new Error(`Request failed with status ${response.status}`);
+      }
+      return response.json();
+    }
+
+    async function pollState() {
+      if (pendingStateRequest) return;
+      pendingStateRequest = true;
+      try {
+        const response = await fetch("/api/state", { cache: "no-store" });
+        if (response.ok) renderState(await response.json());
+      } catch (error) {
+        console.error("state poll failed", error);
+      } finally {
+        pendingStateRequest = false;
+        window.setTimeout(pollState, pollMs);
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      makeBars("faceBars");
+      makeBars("voiceBars");
+      document.getElementById("startBtn").addEventListener("click", async () => {
+        if (startRequestPending) {
+          return;
+        }
+        startRequestPending = true;
+        const startButton = document.getElementById("startBtn");
+        startButton.textContent = "Starting...";
+        startButton.disabled = true;
+        startButton.classList.add("loading");
+        document.getElementById("runtimeStatus").textContent = "Starting Session...";
+        try {
+          await postJson("/api/control/start");
+        } catch (error) {
+          startRequestPending = false;
+          startButton.textContent = completedSessions > 0 ? "Start Next Session" : "Start Session";
+          startButton.disabled = false;
+          startButton.classList.remove("loading");
+          document.getElementById("runtimeStatus").textContent = "Unable To Start Session";
+          console.error("session start failed", error);
+        }
+      });
+      document.getElementById("stopBtn").addEventListener("click", async () => { await postJson("/api/control/stop"); });
+      document.getElementById("clearBtn").addEventListener("click", async () => { await postJson("/api/alerts/clear"); });
+      document.getElementById("exportBtn").addEventListener("click", () => { window.location.href = "/api/alerts/export"; });
+      document.getElementById("sensitivity").addEventListener("change", async (event) => {
+        await postJson("/api/control/sensitivity", { value: Number(event.target.value || 100) });
+      });
+      pollState();
+    });
+  </script>
+</body>
+</html>
